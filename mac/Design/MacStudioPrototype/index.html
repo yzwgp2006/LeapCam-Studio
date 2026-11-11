@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SportCamera Studio - 赛事高光原型</title>
+  <link rel="stylesheet" href="styles.css?v=f42ebbf64c59" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="global-rail">
+      <button class="brand" data-page="event" aria-label="返回合辑首页"><span>SC</span></button>
+      <nav class="rail-nav" aria-label="主要工作区">
+        <button class="rail-button active" data-page="event" title="合辑">
+          <svg viewBox="0 0 24 24"><path d="M4 5h16v14H4zM8 3v4M16 3v4M4 9h16"/><path d="m8 14 2.2 2.2L16 11"/></svg>
+          <small>合辑</small>
+        </button>
+        <button class="rail-button" data-page="highlights" title="高光候选">
+          <span class="rail-badge" id="highlight-badge">6</span>
+          <svg viewBox="0 0 24 24"><path d="m12 3 2.3 4.9 5.2.8-3.8 3.8.9 5.3-4.6-2.5-4.6 2.5.9-5.3-3.8-3.8 5.2-.8z"/></svg>
+          <small>高光</small>
+        </button>
+        <button class="rail-button" data-page="ai" title="AI 工作台">
+          <svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4zM8 9h8M8 12h5"/><path d="m18 2 .6 1.5L20 4l-1.4.5L18 6l-.6-1.5L16 4l1.4-.5z"/></svg>
+          <small>AI</small>
+        </button>
+      </nav>
+      <div class="rail-spacer"></div>
+      <nav class="rail-nav secondary-nav" aria-label="输入与任务">
+        <button class="rail-button secondary" data-page="inbox" title="手机收件箱">
+          <span class="rail-badge amber" id="queue-badge">0</span>
+          <svg viewBox="0 0 24 24"><path d="M5 4h14v16H5zM9 7h6M8 16h8M12 10v4m-2-2 2 2 2-2"/></svg>
+          <small>收件箱</small>
+        </button>
+        <button class="rail-button" id="task-rail-button" title="任务中心">
+          <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16M6 12l2 2 3-4"/></svg>
+          <small>任务</small>
+        </button>
+      </nav>
+      <a class="phone-link" href="../../../../LeapCam/ios/Design/iPhonePrototype/index.html" title="打开 iPhone 原型">iPhone</a>
+    </aside>
+
+    <section class="app-frame">
+      <header class="topbar">
+        <button class="event-switcher" id="event-switcher" aria-label="切换合辑">
+          <span class="event-mark" id="event-mark">TJ</span>
+          <span><b id="event-title">夏季联赛 · 天津站</b><small id="event-subtitle">示例合辑</small></span>
+          <i>⌄</i>
+        </button>
+        <label class="global-search">
+          <svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg>
+          <input id="global-search" aria-label="全局搜索" placeholder="搜索视频、动作、标记或 AI 对话" />
+          <kbd>⌘ K</kbd>
+        </label>
+        <div class="topbar-spacer"></div>
+        <div class="privacy-chip"><i></i><span>原片仅保留本机</span></div>
+        <button class="task-trigger" id="task-trigger"><i></i><span id="task-trigger-copy">3 个任务进行中</span></button>
+        <button class="icon-button" id="settings-button" aria-label="设置">···</button>
+      </header>
+
+      <main class="page-host">
+        <section class="page active" id="page-event" aria-label="合辑首页">
+          <div class="event-scroll">
+            <div class="collection-location"><div><span>合辑目录 · 演示</span><strong id="collection-path">请先选择工作空间</strong></div><button class="tool-button" id="workspace-location-button">工作空间设置</button></div>
+            <section class="event-hero">
+              <div class="hero-copy">
+                <p class="eyebrow amber-text">MATCH DAY / LOCAL-FIRST</p>
+                <h1>比赛结束后，<br />高光已经在路上。</h1>
+                <p>Crimey 已连接。下载完成一个视频后会立即开始本地候选检测，不需要等待整场传输完成。</p>
+                <div class="hero-actions">
+                  <button class="primary-button amber" data-page="inbox">从手机接收</button>
+                  <button class="ghost-button" id="reference-file-button">引用本地视频</button>
+                </div>
+              </div>
+              <div class="hero-signal">
+                <span>LIVE PIPELINE</span>
+                <b id="hero-progress">03 / 08</b>
+                <small>三个文件已进入候选检测</small>
+                <div class="signal-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+              </div>
+            </section>
+
+            <section class="metric-grid" aria-label="赛事统计">
+              <article><span>原片</span><b id="metric-files">08</b><small id="metric-files-copy">引用路径</small></article>
+              <article><span>待确认高光</span><b id="metric-candidates">06</b><small>标记优先 · 本地候选</small></article>
+              <article><span>已确认片段</span><b id="metric-confirmed">03</b><small id="metric-confirmed-copy">总时长 00:46.8</small></article>
+              <article><span>已导出</span><b id="metric-exported">02</b><small>独立 MP4 · 无完整成片</small></article>
+            </section>
+
+            <section class="dashboard-grid">
+              <article class="panel pipeline-panel">
+                <header class="panel-head"><div><p class="eyebrow">PROGRESSIVE ANALYSIS</p><h2>赛事处理进度</h2></div><button class="text-button" data-page="highlights">查看候选 →</button></header>
+                <div class="pipeline-steps">
+                  <div class="pipeline-step complete"><span>01</span><div><b>手机原片接收</b><small>5 / 8 个文件完成</small></div><em>62%</em></div>
+                  <div class="pipeline-step active"><span>02</span><div><b>本地基础候选</b><small>人工标记、运动、声音与场景</small></div><em>RUN</em></div>
+                  <div class="pipeline-step"><span>03</span><div><b>视觉 AI 增强</b><small>可选 · 当前未发送任何画面</small></div><em>OFF</em></div>
+                  <div class="pipeline-step"><span>04</span><div><b>独立片段导出</b><small>3 个候选等待导出</small></div><em>READY</em></div>
+                </div>
+              </article>
+
+              <article class="panel next-panel">
+                <header class="panel-head"><div><p class="eyebrow amber-text">NEXT ACTION</p><h2>6 个候选等待确认</h2></div></header>
+                <div class="next-preview scene scene-goal"><span class="source-pill">人工标记</span><time>00:18:16.2</time></div>
+                <p>先确认禁区外远射、连续扑救和进球庆祝，再决定是否启用视觉模型增强分类。</p>
+                <button class="primary-button" data-page="highlights">开始确认高光</button>
+              </article>
+            </section>
+
+            <section class="panel files-panel">
+              <header class="panel-head">
+                <div><p class="eyebrow">SOURCE REFERENCES</p><h2>合辑原片</h2><small>外部素材只保存路径引用，不复制视频</small></div>
+                <div class="toolbar"><button class="tool-button active" data-file-filter="all">全部</button><button class="tool-button" data-file-filter="phone">手机下载</button><button class="tool-button" data-file-filter="offline">源文件离线</button></div>
+              </header>
+              <div class="source-table" id="source-table"></div>
+            </section>
+          </div>
+        </section>
+
+        <section class="page highlights-page" id="page-highlights" aria-label="高光候选">
+          <aside class="context-rail">
+            <p class="eyebrow">HIGHLIGHT REVIEW</p>
+            <h2>高光候选</h2>
+            <p class="rail-intro">先由本地信号建立候选，再由用户确认。视觉 AI 不是使用前提。</p>
+            <div class="filter-group" id="candidate-filters">
+              <button class="filter-button active" data-candidate-filter="pending"><span>待确认</span><b id="pending-count">6</b></button>
+              <button class="filter-button" data-candidate-filter="marker"><span>人工标记</span><b id="marker-candidate-count">3</b></button>
+              <button class="filter-button" data-candidate-filter="confirmed"><span>已保留</span><b id="confirmed-count">3</b></button>
+              <button class="filter-button" data-candidate-filter="excluded"><span>已排除</span><b id="excluded-count">1</b></button>
+            </div>
+            <div class="local-mode-card"><i></i><div><b>仅本地候选</b><p>未配置 API Key 也能完成确认和导出。</p></div></div>
+            <button class="ghost-button full" id="enable-ai-button">启用视觉 AI 增强</button>
+          </aside>
+          <section class="candidate-workspace">
+            <header class="workspace-head">
+              <div><h1 id="candidate-title">待确认高光</h1><p id="candidate-summary">6 个候选 · 人工标记优先显示</p></div>
+              <div class="toolbar"><button class="tool-button" id="candidate-sort">推荐依据</button><button class="primary-button" id="confirm-visible">保留当前候选</button></div>
+            </header>
+            <div class="candidate-grid" id="candidate-grid"></div>
+          </section>
+          <aside class="candidate-inspector" id="candidate-inspector">
+            <div class="inspector-empty"><span>⌁</span><b>选择一个候选</b><p>查看生成依据、画面质量和时间范围。</p></div>
+          </aside>
+        </section>
+
+        <section class="page ai-page" id="page-ai" aria-label="AI 工作台">
+          <aside class="ai-context">
+            <div class="ai-brand"><span>AI</span><div><b>赛事智能工作台</b><small id="ai-mode-label">LOCAL MODE</small></div></div>
+            <div class="context-summary"><div><b id="context-count">3</b><span>已确认片段</span></div><div><b id="context-marker-count">3</b><span>人工标记候选</span></div></div>
+            <div class="context-list" id="context-list"></div>
+            <button class="add-context" data-page="highlights">＋ 从高光候选添加</button>
+            <div class="privacy-box"><span>PRIVACY</span><p id="privacy-copy">无密钥本地模式。没有画面发送到外部服务。</p></div>
+          </aside>
+          <section class="ai-conversation">
+            <header class="chat-head"><div><h1>围绕已确认片段继续整理</h1><p>AI 增强关闭时，仍可使用本地候选和手工片段列表。</p></div><span class="model-state" id="model-state"><i></i>LOCAL READY</span></header>
+            <div class="chat-log" id="chat-log">
+              <article class="message assistant"><span>SC</span><div><p>已根据 4 个人工标记和本地运动峰值整理出 6 个候选。当前有 3 个片段被保留，可以直接调整范围并导出。</p><div class="evidence"><b>本地依据</b><span>人工标记 × 3</span><span>欢呼峰值 × 2</span><span>快速运动 × 4</span></div></div></article>
+            </div>
+            <div class="quick-prompts"><button>只保留人工标记</button><button>检查动作是否完整</button><button>按发生时间排序</button></div>
+            <div class="composer"><textarea id="chat-input" placeholder="启用视觉 AI 后，可询问射门、扑救或庆祝等画面内容…" disabled></textarea><button id="send-button" disabled>发送</button></div>
+          </section>
+          <aside class="clip-plan">
+            <header class="plan-head"><div><p class="eyebrow">EXPORT CLIPS</p><h2>独立片段列表</h2></div><span id="plan-count">3 CLIPS</span></header>
+            <div class="plan-list" id="plan-list"></div>
+            <div class="export-summary"><span>预计输出</span><b id="export-duration">00:46.8</b><small id="export-summary-copy">3 个独立 MP4 · 原始画幅</small></div>
+            <button class="folder-button" id="export-folder" aria-label="查看合辑导出位置">请先选择工作空间</button>
+            <button class="primary-button amber full" id="export-button">导出 3 个独立片段</button>
+            <p class="export-note">不会合并完整成片。导出后可通过 Finder、AirDrop 或专业编辑器继续处理。</p>
+          </aside>
+        </section>
+
+        <section class="page inbox-page" id="page-inbox" aria-label="手机收件箱">
+          <aside class="device-rail">
+            <p class="eyebrow amber-text">PHONE INPUT</p><h2>手机收件箱</h2>
+            <div class="device-card connected"><div><span class="device-orb"></span><b>Crimey</b></div><small>iPhone · CONNECTED</small><p>同一 Wi-Fi · 已允许并记住</p></div>
+            <div class="device-actions"><button id="scan-button">重新扫描</button><button id="manual-button">手工地址</button></div>
+            <div class="inbox-nav"><button class="active"><span>待发送队列</span><b id="queue-nav-count">0</b></button><button><span>正在接收</span><b id="receiving-count">2</b></button><button><span>接收完成</span><b id="completed-count">14</b></button></div>
+            <div class="foreground-note"><i>!</i><p>手机必须保持 SportCamera 在前台。锁屏后服务会停止，恢复后继续传输。</p></div>
+          </aside>
+          <section class="inbox-workspace">
+            <header class="workspace-head"><div><h1>来自 Crimey</h1><p id="queue-status-copy">等待 iPhone 创建待发送队列</p></div><div class="toolbar"><button class="tool-button" id="demo-queue-button">载入演示队列</button><button class="primary-button amber" id="accept-queue-button" disabled>确认接收</button></div></header>
+            <section class="queue-card" id="queue-card">
+              <div class="queue-empty"><span>↓</span><h3>暂无待发送视频</h3><p>在 iPhone 媒体库中选择视频，然后点击“传到电脑”。</p><a href="../../../../LeapCam/ios/Design/iPhonePrototype/index.html">打开 iPhone 原型</a></div>
+            </section>
+            <section class="transfer-section"><header><div><p class="eyebrow">ACTIVE TRANSFERS</p><h2>传输与渐进式分析</h2></div><span>完成一个文件后立即分析</span></header><div class="transfer-list" id="transfer-list"></div></section>
+          </section>
+          <aside class="inbox-inspector">
+            <div class="inspector-heading"><b>接收规则</b><span>AUTOMATION</span></div>
+            <div class="rule-flow"><div><span>01</span><b id="receive-collection-name">接收到当前合辑（演示）</b><small id="receive-directory">请先选择工作空间</small></div><div><span>02</span><b>建立文件引用</b><small>不复制第二份原片</small></div><div><span>03</span><b>本地候选检测</b><small>标记、运动、声音、场景</small></div><div><span>04</span><b>进入待确认高光</b><small>无需配置 API Key</small></div></div>
+            <div class="storage-card"><span>目录操作为演示</span><small>不会读取磁盘空间或写入本地文件。接收位置以确认时选中的合辑为准。</small></div>
+          </aside>
+        </section>
+      </main>
+    </section>
+  </div>
+
+  <aside class="task-panel" id="task-panel" aria-label="任务中心">
+    <header><div><p class="eyebrow">BACKGROUND JOBS</p><h2>任务中心</h2></div><span id="task-count">3 RUNNING</span></header>
+    <div id="task-list"></div>
+    <button id="clear-tasks">清理已完成任务</button>
+  </aside>
+
+  <dialog class="settings-dialog" id="settings-dialog">
+    <form method="dialog">
+      <header><h2>设置</h2><button aria-label="关闭设置">×</button></header>
+      <section class="workspace-settings" aria-labelledby="workspace-settings-title"><h3 id="workspace-settings-title">工作空间</h3><p>之后新建的合辑保存在这里，每个合辑一个文件夹。</p><strong id="settings-workspace-path">尚未选择</strong><button class="ghost-button" id="change-workspace-button" type="button">选择工作空间</button><small>更换位置后，已有合辑仍保留原位置。</small></section>
+      <h3 class="settings-section-title">视觉 AI</h3>
+      <div class="settings-callout"><i></i><p><b>基础高光不需要 API Key。</b><br />启用后，只发送候选窗口的关键帧和必要元数据，不上传完整视频。</p></div>
+      <label><span>服务预设</span><select id="provider-select"><option>OpenAI Compatible</option><option>OpenAI</option><option>自定义服务</option></select></label>
+      <label><span>上游地址</span><input value="https://api.openai.com/v1" /></label>
+      <label><span>模型名称</span><input value="gpt-5" /></label>
+      <label><span>API Key</span><input type="password" placeholder="保存到 macOS Keychain" /></label>
+      <div class="capability-row"><span>图片输入 <b>待检测</b></span><span>工具调用 <b>待检测</b></span><span>本地工具 <b class="ready">READY</b></span></div>
+      <footer><button class="ghost-button" id="test-ai-button" type="button">测试连接与能力</button><button class="primary-button" id="save-ai-button" type="button">保存并启用</button></footer>
+    </form>
+  </dialog>
+
+  <dialog class="settings-dialog directory-dialog" id="workspace-dialog" aria-labelledby="workspace-dialog-title">
+    <form id="workspace-form">
+      <header><h2 id="workspace-dialog-title">选择工作空间</h2><button type="button" data-close-directory="workspace" aria-label="关闭工作空间选择">×</button></header>
+      <p class="directory-intro">选一个文件夹收纳合辑。记住位置后，下次打开可以直接继续。</p>
+      <label for="workspace-path-input">文件夹路径<input id="workspace-path-input" aria-label="工作空间文件夹路径" placeholder="~/Movies/SportCamera" required maxlength="1024" autocomplete="off" spellcheck="false" /></label>
+      <p class="directory-hint">新建合辑会使用此位置；已有合辑保留原位置。</p>
+      <p class="directory-demo-note">Demo 中填写路径模拟选择，仅保存在当前浏览器。正式客户端将打开系统文件夹选择器。</p>
+      <p class="directory-error" id="workspace-error" role="alert" hidden></p>
+      <footer><button class="ghost-button" type="button" data-close-directory="workspace">取消</button><button class="primary-button" type="submit">使用此位置</button></footer>
+    </form>
+  </dialog>
+
+  <dialog class="settings-dialog directory-dialog" id="collection-dialog" aria-labelledby="collection-dialog-title">
+    <form id="collection-form">
+      <header><h2 id="collection-dialog-title">新建合辑</h2><button type="button" data-close-directory="collection" aria-label="关闭新建合辑">×</button></header>
+      <label for="collection-name-input">合辑名称<input id="collection-name-input" aria-label="合辑名称" required maxlength="80" autocomplete="off" /></label>
+      <div class="directory-preview"><span>合辑文件夹</span><strong id="new-collection-path"></strong><small>素材与导出成片归入此合辑。</small></div>
+      <p class="directory-demo-note">本次仅创建浏览器中的演示合辑，不会在磁盘上创建文件夹。</p>
+      <p class="directory-error" id="collection-error" role="alert" hidden></p>
+      <footer><button class="ghost-button" type="button" data-close-directory="collection">取消</button><button class="primary-button" type="submit">创建合辑</button></footer>
+    </form>
+  </dialog>
+
+  <div class="event-menu" id="event-menu"><div class="workspace-menu-heading"><span>新合辑保存位置</span><strong id="workspace-menu-path">尚未选择工作空间</strong></div><div id="collection-list"></div><button id="create-event">＋ 新建合辑</button><button id="menu-workspace-button">工作空间设置</button></div>
+  <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
+  <div class="prototype-note">SPORTCAMERA V4 · INTERACTIVE PRODUCT PROTOTYPE · NO BACKEND</div>
+  <script src="app.js?v=ee1855eff60d"></script>
+</body>
+</html>

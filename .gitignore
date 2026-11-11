@@ -1,0 +1,14 @@
+.DS_Store
+node_modules/
+dist/
+target/
+*.log
+*.part
+*.part.json
+.env
+.env.*
+!.env.example
+
+# Tauri 生成文件及由打包脚本复制的工具二进制、动态库与许可证副本。
+/common/SportCameraReceiver/src-tauri/gen/
+/common/SportCameraReceiver/src-tauri/resources/macos-arm64/
