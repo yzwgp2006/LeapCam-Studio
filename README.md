@@ -16,6 +16,7 @@
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-4ee0c6?style=flat-square&labelColor=0e171f" alt="Apache-2.0 License" /></a>
 </p>
 
+[界面预览](#-界面预览) •
 [核心特性](#-核心特性) •
 [双端协作](#-双端协作流程) •
 [快速开始](#-快速开始) •
@@ -36,6 +37,20 @@
 - **所见即磁盘**：每个合辑就是你磁盘上的真实文件夹，支持多级子目录自动扫描，不建黑盒库、不绑架你的原片，随时一键在 Finder 中定位拖入剪辑软件；
 - **扫码即连、无损直传**：打开即亮局域网配对二维码，配套 **[LeapCam (iOS)](https://github.com/yzwgp2006/LeapCam)** 一扫即信任并自动存入指定子目录；
 - **零臃肿外部依赖**：纯 Tauri + Rust 原生内核，不内置庞大的 FFmpeg 或 AI 工具包，启动秒开、安装包极小、100% 本地离线。
+
+---
+
+## 📸 界面预览
+
+<p align="center">
+  <img src="docs/images/library-workspace.png" alt="合辑多级目录管理与原片预览" width="100%" /><br />
+  <sub><b>合辑多级目录管理 · 原片流式预览 · 手机精彩标记精准跳转 · 一键在 Finder 中显示</b></sub>
+</p>
+
+<p align="center">
+  <img src="docs/images/phone-receive.png" alt="手机扫码无线接收与断点续传" width="100%" /><br />
+  <sub><b>手机扫码直连 · 指定子目录存入 · 并发断点续传 · 同版本免重复下载</b></sub>
+</p>
 
 ---
 
@@ -113,7 +128,7 @@ cargo test --manifest-path src-tauri/Cargo.toml --lib
 ### 4. 构建桌面安装包
 
 ```bash
-# macOS 构建 .app / .dmg
+# macOS 构建 .app / .dmg（无臃肿外部依赖，安装包仅约 6.7 MB）
 pnpm tauri build --bundles dmg
 
 # Windows 构建安装包
