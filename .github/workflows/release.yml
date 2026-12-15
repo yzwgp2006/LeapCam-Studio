@@ -16,9 +16,11 @@ jobs:
       - name: Create Release if not exists
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          if ! gh release view "${{ github.ref_name }}" >/dev/null 2>&1; then
+          if ! gh release view "${{ github.ref_name }}" --repo "${{ github.repository }}" >/dev/null 2>&1; then
             gh release create "${{ github.ref_name }}" \
+              --repo "${{ github.repository }}" \
               --title "LeapCam Studio ${{ github.ref_name }}" \
               --notes-file - <<'EOF'
           ## LeapCam Studio 安装说明
@@ -107,8 +109,10 @@ jobs:
         if: matrix.os_kind == 'macos'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
         run: |
           gh release upload "${{ github.ref_name }}" \
+            --repo "${{ github.repository }}" \
             common/SportCameraReceiver/src-tauri/target/${{ matrix.rust_target }}/release/bundle/dmg/*.dmg \
             --clobber
 
