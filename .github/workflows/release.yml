@@ -4,12 +4,6 @@ on:
   push:
     tags:
       - 'v*'
-  workflow_dispatch:
-    inputs:
-      tag:
-        description: 'Release tag name (e.g. v1.0.0)'
-        required: true
-        default: 'v1.0.0'
 
 permissions:
   contents: write
@@ -63,8 +57,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           projectPath: common/SportCameraReceiver
-          tagName: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
-          releaseName: LeapCam Studio ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          tagName: ${{ github.ref_name }}
+          releaseName: LeapCam Studio ${{ github.ref_name }}
           releaseBody: |
             ## LeapCam Studio 安装说明
 
