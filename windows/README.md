@@ -1,17 +1,9 @@
-# SportCamera Windows
+# LeapCam Studio (Windows)
 
-Windows 使用 `../common/SportCameraReceiver` 中的 Tauri 共享工程。
+Windows 客户端与 macOS 共用 `../common/SportCameraReceiver` 中的 Tauri 2 共享工程。完整说明请查看仓库根目录 [README.md](../README.md)。
 
-## 当前能力
+## 当前状态
 
-- 手机发现、可信配对和完整媒体库读取。
-- 目标目录选择、并行下载和断点续传。
-- Windows x64 NSIS 安装包构建。
-
-## 当前边界
-
-- 不打包 Apple Silicon OpenCode、FFmpeg 和 FFprobe。
-- 不提供 AI 剪辑工作台。
-- Windows 原生安装、启动和端到端传输仍需在 Windows 环境验收。
-
-不复制 Mac 工程源码，平台差异通过 Tauri 配置和资源边界维护。
+- 共用完整的目录合辑管理、局域网扫码配对、Bonjour/mDNS 发现、`/api/v2` 并发下载、断点续传与系统凭据管理器（Windows Credential Manager）逻辑。
+- 支持通过 Tauri 构建 Windows x64 安装包（NSIS）。
+- Windows 原生实机打包与真机联调仍待独立环境验证，欢迎提交实测反馈或 PR。
