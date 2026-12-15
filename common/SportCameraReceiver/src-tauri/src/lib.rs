@@ -1,7 +1,8 @@
-mod ai;
+mod library;
+mod pairing_qr;
+mod receiving;
 
 use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
-use futures_util::StreamExt;
 use mdns_sd::{ServiceDaemon, ServiceEvent};
 use reqwest::{header, Client, StatusCode};
 use serde::{Deserialize, Serialize};
@@ -11,8 +12,8 @@ use std::{
     path::{Path, PathBuf},
     time::{Duration, Instant},
 };
-use tauri::{AppHandle, Emitter, Manager, State};
-use tokio::{fs, io::AsyncWriteExt, sync::Mutex, time::sleep};
+use tauri::{Manager, State};
+use tokio::{fs, sync::Mutex, time::sleep};
 use url::Url;
 use uuid::Uuid;
 
@@ -20,36 +21,45 @@ const SERVICE_TYPE: &str = "_sportcamera._tcp.local.";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct DiscoveredDevice {
-    service_name: String,
-    device_id: String,
-    platform: String,
-    base_url: String,
+pub(crate) struct DiscoveredDevice {
+    pub(crate) service_name: String,
+    pub(crate) device_id: String,
+    pub(crate) platform: String,
+    pub(crate) base_url: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct TransferVideo {
-    id: String,
-    file_name: String,
-    created_at: String,
-    duration: f64,
-    file_size: u64,
-    resolution: String,
-    fps: u32,
-    pre_record_duration: f64,
-    marker_count: u32,
-    thumbnail_path: Option<String>,
-    download_path: String,
+pub(crate) struct TransferVideo {
+    pub(crate) id: String,
+    pub(crate) file_name: String,
+    pub(crate) created_at: String,
+    pub(crate) duration: f64,
+    pub(crate) file_size: u64,
+    pub(crate) resolution: String,
+    pub(crate) fps: u32,
+    pub(crate) pre_record_duration: f64,
+    pub(crate) markers: Vec<TransferMarker>,
+    pub(crate) etag: String,
+    pub(crate) thumbnail_path: Option<String>,
+    pub(crate) download_path: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct TransferMarker {
+    pub(crate) id: String,
+    pub(crate) offset: f64,
+    pub(crate) created_at: String,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct LibraryPayload {
-    api_version: u32,
-    device_name: String,
-    mode: String,
-    videos: Vec<TransferVideo>,
+pub(crate) struct LibraryPayload {
+    pub(crate) api_version: u32,
+    pub(crate) device_name: String,
+    pub(crate) mode: String,
+    pub(crate) videos: Vec<TransferVideo>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -73,6 +83,7 @@ struct PairingStatus {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct HealthPayload {
+    api_version: u32,
     device_id: String,
     device_name: String,
     platform: String,
@@ -80,26 +91,15 @@ struct HealthPayload {
 
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct ReceiverConfig {
-    receiver_id: String,
-    tokens: HashMap<String, String>,
+pub(crate) struct ReceiverConfig {
+    pub(crate) receiver_id: String,
+    pub(crate) tokens: HashMap<String, String>,
 }
 
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-struct DownloadProgress {
-    id: String,
-    transferred: u64,
-    total: u64,
-    bytes_per_second: u64,
-    state: String,
-    message: Option<String>,
-}
-
-struct ReceiverState {
-    client: Client,
-    config_path: PathBuf,
-    config: Mutex<ReceiverConfig>,
+pub(crate) struct ReceiverState {
+    pub(crate) client: Client,
+    pub(crate) config_path: PathBuf,
+    pub(crate) config: Mutex<ReceiverConfig>,
 }
 
 /// 在本地网络中发现 SportCamera Bonjour 服务。
@@ -159,6 +159,26 @@ async fn discover_devices(timeout_ms: u64) -> Result<Vec<DiscoveredDevice>, Stri
     .map_err(|error| error.to_string())?
 }
 
+/// 仅在已保存过可信手机令牌时，通过 Bonjour 发现当前在线的已信任手机（用于重启后无感自动重连与端口刷新）。
+#[tauri::command]
+async fn discover_trusted_devices(
+    state: State<'_, ReceiverState>,
+    timeout_ms: u64,
+) -> Result<Vec<DiscoveredDevice>, String> {
+    let trusted_ids: std::collections::HashSet<String> = {
+        let config = state.config.lock().await;
+        config.tokens.keys().cloned().collect()
+    };
+    if trusted_ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let found = discover_devices(timeout_ms).await?;
+    Ok(found
+        .into_iter()
+        .filter(|d| trusted_ids.contains(&d.device_id))
+        .collect())
+}
+
 /// 读取手机健康接口，把手工地址转换为完整设备信息。
 #[tauri::command]
 async fn resolve_manual_device(
@@ -168,7 +188,7 @@ async fn resolve_manual_device(
     let base_url = normalize_base_url(&base_url)?;
     let health: HealthPayload = state
         .client
-        .get(join_url(&base_url, "/api/v1/health")?)
+        .get(join_url(&base_url, "/api/v2/health")?)
         .send()
         .await
         .map_err(|error| error.to_string())?
@@ -176,7 +196,10 @@ async fn resolve_manual_device(
         .map_err(|error| error.to_string())?
         .json()
         .await
-        .map_err(|error| error.to_string())?;
+        .map_err(|error| format!("无法读取 v2 手机服务，请确认地址并同步升级双端：{error}"))?;
+    if health.api_version != 2 {
+        return Err("无线协议不匹配，请同步升级手机和电脑".into());
+    }
     Ok(DiscoveredDevice {
         service_name: health.device_name,
         device_id: health.device_id,
@@ -192,6 +215,10 @@ async fn pair_device(
     device: DiscoveredDevice,
 ) -> Result<(), String> {
     let base_url = normalize_base_url(&device.base_url)?;
+    let resolved = resolve_manual_device(state.clone(), base_url.clone()).await?;
+    if resolved.device_id != device.device_id {
+        return Err("此地址的手机身份已变化，请重新连接".into());
+    }
     let (receiver_id, existing_token) = {
         let config = state.config.lock().await;
         (
@@ -209,7 +236,7 @@ async fn pair_device(
     };
     let mut status: PairingStatus = state
         .client
-        .post(join_url(&base_url, "/api/v1/pairing/request")?)
+        .post(join_url(&base_url, "/api/v2/pairing/request")?)
         .json(&request)
         .send()
         .await
@@ -227,7 +254,7 @@ async fn pair_device(
             .client
             .get(join_url(
                 &base_url,
-                &format!("/api/v1/pairing/status/{request_id}"),
+                &format!("/api/v2/pairing/status/{request_id}"),
             )?)
             .send()
             .await
@@ -250,18 +277,16 @@ async fn pair_device(
     save_config(&state.config_path, &config).await
 }
 
-/// 使用可信设备令牌加载手机完整媒体库。
-#[tauri::command]
-async fn load_library(
-    state: State<'_, ReceiverState>,
-    device: DiscoveredDevice,
+pub(crate) async fn load_library_internal(
+    state: &ReceiverState,
+    device: &DiscoveredDevice,
 ) -> Result<LibraryPayload, String> {
-    let (receiver_id, token) = credentials(&state, &device.device_id).await?;
-    state
+    let (receiver_id, token) = credentials(state, &device.device_id).await?;
+    let payload: LibraryPayload = state
         .client
         .get(join_url(
             &normalize_base_url(&device.base_url)?,
-            "/api/v1/library",
+            "/api/v2/library",
         )?)
         .header("X-SportCamera-Device-ID", receiver_id)
         .bearer_auth(token)
@@ -272,7 +297,31 @@ async fn load_library(
         .map_err(|error| error.to_string())?
         .json()
         .await
-        .map_err(|error| error.to_string())
+        .map_err(|error| error.to_string())?;
+    if payload.api_version != 2 {
+        return Err("无线协议不匹配，请同步升级双端".into());
+    }
+    Ok(payload)
+}
+
+/// 使用可信设备令牌加载手机完整媒体库。
+#[tauri::command]
+async fn load_library(
+    state: State<'_, ReceiverState>,
+    device: DiscoveredDevice,
+) -> Result<LibraryPayload, String> {
+    load_library_internal(&state, &device).await
+}
+
+#[tauri::command]
+async fn list_collection_phone_video_ids(
+    library_state: State<'_, library::LibraryState>,
+    collection_id: String,
+) -> Result<Vec<String>, String> {
+    Ok(library::collection_phone_video_ids(&library_state, &collection_id)
+        .await?
+        .into_iter()
+        .collect())
 }
 
 /// 通过 Rust 后端读取鉴权缩略图，令牌不进入 WebView。
@@ -282,7 +331,7 @@ async fn load_thumbnail(
     device: DiscoveredDevice,
     path: String,
 ) -> Result<Option<String>, String> {
-    if !path.starts_with("/api/v1/videos/") || !path.ends_with("/thumbnail") {
+    if !path.starts_with("/api/v2/videos/") || !path.ends_with("/thumbnail") {
         return Err("缩略图路径无效".into());
     }
     let (receiver_id, token) = credentials(&state, &device.device_id).await?;
@@ -312,163 +361,6 @@ async fn load_thumbnail(
     Ok(Some(format!("data:{mime};base64,{}", BASE64.encode(bytes))))
 }
 
-/// 下载原视频到 `.part` 文件，并基于 ETag 与 Range 安全续传。
-#[tauri::command]
-async fn download_video(
-    app: AppHandle,
-    state: State<'_, ReceiverState>,
-    device: DiscoveredDevice,
-    video: TransferVideo,
-    destination: String,
-) -> Result<String, String> {
-    let file_name = safe_file_name(&video.file_name)?;
-    let destination = PathBuf::from(destination);
-    if !destination.is_dir() {
-        return Err("保存目录不存在".into());
-    }
-    let final_path = destination.join(&file_name);
-    let partial_path = destination.join(format!("{file_name}.part"));
-    let metadata_path = destination.join(format!("{file_name}.part.json"));
-    let base_url = normalize_base_url(&device.base_url)?;
-    let download_url = join_url(&base_url, &video.download_path)?;
-    let (receiver_id, token) = credentials(&state, &device.device_id).await?;
-
-    let head = state
-        .client
-        .head(download_url.clone())
-        .header("X-SportCamera-Device-ID", &receiver_id)
-        .bearer_auth(&token)
-        .send()
-        .await
-        .map_err(|error| error.to_string())?
-        .error_for_status()
-        .map_err(|error| error.to_string())?;
-    let total = head
-        .headers()
-        .get(header::CONTENT_LENGTH)
-        .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.parse::<u64>().ok())
-        .unwrap_or(video.file_size);
-    let etag = head
-        .headers()
-        .get(header::ETAG)
-        .and_then(|value| value.to_str().ok())
-        .unwrap_or("")
-        .to_string();
-
-    let existing_meta: Option<PartialMetadata> = fs::read(&metadata_path)
-        .await
-        .ok()
-        .and_then(|data| serde_json::from_slice(&data).ok());
-    if !can_resume_partial(existing_meta.as_ref(), &etag, total) {
-        let _ = fs::remove_file(&partial_path).await;
-    }
-    let mut offset = fs::metadata(&partial_path)
-        .await
-        .map(|meta| meta.len())
-        .unwrap_or(0);
-    if offset > total {
-        let _ = fs::remove_file(&partial_path).await;
-        offset = 0;
-    }
-    fs::write(
-        &metadata_path,
-        serde_json::to_vec(&PartialMetadata {
-            etag: etag.clone(),
-            total,
-        })
-        .map_err(|error| error.to_string())?,
-    )
-    .await
-    .map_err(|error| error.to_string())?;
-
-    let mut request = state
-        .client
-        .get(download_url)
-        .header("X-SportCamera-Device-ID", receiver_id)
-        .bearer_auth(token);
-    if offset > 0 {
-        request = request.header(header::RANGE, format!("bytes={offset}-"));
-    }
-    let response = request.send().await.map_err(|error| error.to_string())?;
-    if offset > 0 && response.status() != StatusCode::PARTIAL_CONTENT {
-        offset = 0;
-    }
-    let response = response
-        .error_for_status()
-        .map_err(|error| error.to_string())?;
-    let mut options = fs::OpenOptions::new();
-    options.create(true).write(true);
-    if offset > 0 {
-        options.append(true);
-    } else {
-        options.truncate(true);
-    }
-    let mut output = options
-        .open(&partial_path)
-        .await
-        .map_err(|error| error.to_string())?;
-    let started = Instant::now();
-    let initial_offset = offset;
-    let mut stream = response.bytes_stream();
-    while let Some(chunk) = stream.next().await {
-        let chunk = chunk.map_err(|error| error.to_string())?;
-        output
-            .write_all(&chunk)
-            .await
-            .map_err(|error| error.to_string())?;
-        offset += chunk.len() as u64;
-        let elapsed = started.elapsed().as_secs_f64().max(0.1);
-        let _ = app.emit(
-            "download-progress",
-            DownloadProgress {
-                id: video.id.clone(),
-                transferred: offset,
-                total,
-                bytes_per_second: ((offset - initial_offset) as f64 / elapsed) as u64,
-                state: "downloading".into(),
-                message: None,
-            },
-        );
-    }
-    output.flush().await.map_err(|error| error.to_string())?;
-    drop(output);
-    let actual = fs::metadata(&partial_path)
-        .await
-        .map_err(|error| error.to_string())?
-        .len();
-    if actual != total {
-        return Err(format!("文件大小不完整：{actual}/{total}"));
-    }
-    if final_path.exists() {
-        fs::remove_file(&final_path)
-            .await
-            .map_err(|error| error.to_string())?;
-    }
-    fs::rename(&partial_path, &final_path)
-        .await
-        .map_err(|error| error.to_string())?;
-    let _ = fs::remove_file(metadata_path).await;
-    let _ = app.emit(
-        "download-progress",
-        DownloadProgress {
-            id: video.id,
-            transferred: total,
-            total,
-            bytes_per_second: 0,
-            state: "completed".into(),
-            message: None,
-        },
-    );
-    Ok(final_path.to_string_lossy().into_owned())
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-struct PartialMetadata {
-    etag: String,
-    total: u64,
-}
-
 /// 优先返回不依赖接口作用域的 IPv4，避免生成无法连接的链路本地 IPv6 URL。
 fn preferred_address(addresses: impl IntoIterator<Item = IpAddr>) -> Option<IpAddr> {
     let mut ipv6 = None;
@@ -490,13 +382,8 @@ fn preferred_address(addresses: impl IntoIterator<Item = IpAddr>) -> Option<IpAd
     ipv6
 }
 
-/// 只有续传元数据与手机当前文件完全一致时才复用已有部分文件。
-fn can_resume_partial(metadata: Option<&PartialMetadata>, etag: &str, total: u64) -> bool {
-    metadata.is_some_and(|value| value.etag == etag && value.total == total)
-}
-
 /// 限制手工地址只能使用局域网 HTTP 根地址。
-fn normalize_base_url(value: &str) -> Result<String, String> {
+pub(crate) fn normalize_base_url(value: &str) -> Result<String, String> {
     let mut url = Url::parse(value).map_err(|_| "手机地址格式无效")?;
     if url.scheme() != "http" || url.host_str().is_none() {
         return Err("只支持手机显示的局域网 HTTP 地址".into());
@@ -508,7 +395,7 @@ fn normalize_base_url(value: &str) -> Result<String, String> {
 }
 
 /// 将服务根地址与受控 API 路径合并。
-fn join_url(base: &str, path: &str) -> Result<Url, String> {
+pub(crate) fn join_url(base: &str, path: &str) -> Result<Url, String> {
     if !path.starts_with('/') || path.contains("..") {
         return Err("接口路径无效".into());
     }
@@ -517,24 +404,49 @@ fn join_url(base: &str, path: &str) -> Result<Url, String> {
 }
 
 /// 只接受单层文件名，避免桌面下载目录穿越。
-fn safe_file_name(value: &str) -> Result<String, String> {
+pub(crate) fn safe_file_name(value: &str) -> Result<String, String> {
     let path = Path::new(value);
-    if value.is_empty() || path.file_name().and_then(|name| name.to_str()) != Some(value) {
+    if value.is_empty()
+        || value.ends_with('.')
+        || value.ends_with(' ')
+        || value
+            .chars()
+            .any(|c| c.is_control() || "\\/:*?\"<>|".contains(c))
+        || path.file_name().and_then(|name| name.to_str()) != Some(value)
+    {
         return Err("视频文件名无效".into());
     }
     Ok(value.to_string())
 }
 
-/// 返回当前电脑可读名称。
-fn computer_name() -> String {
+/// 返回当前电脑可读名称（macOS 优先读取系统设置的电脑名称，失败时兜底中文名）。
+pub(crate) fn computer_name() -> String {
+    #[cfg(target_os = "macos")]
+    {
+        if let Ok(output) = std::process::Command::new("/usr/sbin/scutil")
+            .args(["--get", "ComputerName"])
+            .output()
+        {
+            if output.status.success() {
+                let name = String::from_utf8_lossy(&output.stdout).trim().to_string();
+                if !name.is_empty() {
+                    return name;
+                }
+            }
+        }
+    }
+
     std::env::var("COMPUTERNAME")
         .or_else(|_| std::env::var("HOSTNAME"))
-        .unwrap_or_else(|_| "SportCamera Receiver".into())
+        .ok()
+        .map(|v| v.trim().to_string())
+        .filter(|v| !v.is_empty())
+        .unwrap_or_else(|| "跃影素材站".into())
 }
 
 /// 读取连接手机所需的接收端身份和令牌。
-async fn credentials(
-    state: &State<'_, ReceiverState>,
+pub(crate) async fn credentials(
+    state: &ReceiverState,
     phone_id: &str,
 ) -> Result<(String, String), String> {
     let config = state.config.lock().await;
@@ -547,7 +459,7 @@ async fn credentials(
 }
 
 /// 原子保存接收端身份和所有手机令牌。
-async fn save_config(path: &Path, config: &ReceiverConfig) -> Result<(), String> {
+pub(crate) async fn save_config(path: &Path, config: &ReceiverConfig) -> Result<(), String> {
     let parent = path.parent().ok_or("配置目录无效")?;
     fs::create_dir_all(parent)
         .await
@@ -595,25 +507,49 @@ pub fn run() {
                 config_path,
                 config: Mutex::new(config),
             });
-            app.manage(ai::AiState::new().map_err(std::io::Error::other)?);
+            app.manage(library::LibraryState::new(
+                app.path().app_data_dir()?.join("studio-library.json"),
+            ));
+            app.manage(receiving::ReceiveState::new(
+                app.path().app_data_dir()?.join("receive-jobs.json"),
+            ));
+            app.manage(pairing_qr::PairingQrState::new());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             discover_devices,
+            discover_trusted_devices,
             resolve_manual_device,
             pair_device,
             load_library,
             load_thumbnail,
-            download_video,
-            ai::get_ai_settings,
-            ai::save_ai_settings,
-            ai::analyze_video,
-            ai::ai_chat,
-            ai::generate_timeline,
-            ai::export_clips
+            list_collection_phone_video_ids,
+            pairing_qr::get_pairing_qr_session,
+            pairing_qr::refresh_pairing_qr_session,
+            receiving::load_send_queue,
+            receiving::list_receive_jobs,
+            receiving::start_receive,
+            receiving::stop_receive,
+            receiving::clear_completed_receive_jobs,
+            library::get_studio_library,
+            library::set_studio_workspace,
+            library::create_studio_collection,
+            library::import_existing_collection,
+            library::select_studio_collection,
+            library::remove_studio_collection,
+            library::get_studio_collection,
+            library::generate_video_thumbnail,
+            library::set_receive_folder,
+            library::create_studio_folder,
+            library::delete_studio_folder,
+            library::move_studio_file,
+            library::move_studio_files,
+            library::move_local_videos_to_collection,
+            library::reveal_studio_path,
+            library::prepare_studio_preview
         ])
         .run(tauri::generate_context!())
-        .expect("error while running SportCamera Receiver");
+        .expect("error while running LeapCam Studio");
 }
 
 #[cfg(test)]
@@ -621,43 +557,24 @@ mod tests {
     use super::*;
     use std::net::{Ipv4Addr, Ipv6Addr};
 
-    /// Bonjour 同时返回多种地址时优先使用不需要作用域标识的 IPv4。
     #[test]
     fn preferred_address_uses_ipv4_before_ipv6() {
         let addresses = [
             IpAddr::V6("2001:db8::1".parse::<Ipv6Addr>().unwrap()),
             IpAddr::V4(Ipv4Addr::new(192, 168, 1, 9)),
         ];
-
         assert_eq!(
             preferred_address(addresses),
             Some(IpAddr::V4(Ipv4Addr::new(192, 168, 1, 9)))
         );
     }
 
-    /// 缺少接口作用域的链路本地 IPv6 不能用于接收端连接 URL。
     #[test]
     fn preferred_address_rejects_link_local_ipv6() {
         let addresses = [IpAddr::V6("fe80::1".parse::<Ipv6Addr>().unwrap())];
-
         assert_eq!(preferred_address(addresses), None);
     }
 
-    /// 部分文件必须同时匹配 ETag 和完整长度才允许续传。
-    #[test]
-    fn partial_resume_requires_matching_metadata() {
-        let metadata = PartialMetadata {
-            etag: "video-etag".into(),
-            total: 1024,
-        };
-
-        assert!(can_resume_partial(Some(&metadata), "video-etag", 1024));
-        assert!(!can_resume_partial(Some(&metadata), "changed", 1024));
-        assert!(!can_resume_partial(Some(&metadata), "video-etag", 2048));
-        assert!(!can_resume_partial(None, "video-etag", 1024));
-    }
-
-    /// 手工地址只接受 HTTP 根地址，并移除用户误带的路径与查询参数。
     #[test]
     fn normalize_base_url_keeps_only_http_origin() {
         assert_eq!(
@@ -667,13 +584,9 @@ mod tests {
         assert!(normalize_base_url("https://192.168.1.9:52000").is_err());
     }
 
-    /// 下载目标只能使用单层文件名。
     #[test]
     fn safe_file_name_rejects_path_components() {
-        assert_eq!(
-            safe_file_name("SportCamera.mov").unwrap(),
-            "SportCamera.mov"
-        );
+        assert_eq!(safe_file_name("SportCamera.mov").unwrap(), "SportCamera.mov");
         assert!(safe_file_name("../SportCamera.mov").is_err());
         assert!(safe_file_name("folder/SportCamera.mov").is_err());
     }
