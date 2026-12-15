@@ -18,9 +18,15 @@ jobs:
         include:
           - label: macOS Apple Silicon (.dmg)
             platform: macos-latest
-            args: '--bundles dmg'
+            rust_target: aarch64-apple-darwin
+            args: '--target aarch64-apple-darwin --bundles dmg'
+          - label: macOS Intel (.dmg)
+            platform: macos-latest
+            rust_target: x86_64-apple-darwin
+            args: '--target x86_64-apple-darwin --bundles dmg'
           - label: Windows x64 (.exe)
             platform: windows-latest
+            rust_target: x86_64-pc-windows-msvc
             args: '--bundles nsis'
 
     steps:
@@ -41,11 +47,14 @@ jobs:
 
       - name: Setup Rust stable
         uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_target }}
 
       - name: Cache Rust build artifacts
         uses: swatinem/rust-cache@v2
         with:
           workspaces: common/SportCameraReceiver/src-tauri -> target
+          key: ${{ matrix.rust_target }}
 
       - name: Install frontend dependencies
         working-directory: common/SportCameraReceiver
@@ -62,7 +71,9 @@ jobs:
           releaseBody: |
             ## LeapCam Studio 安装说明
 
-            - **macOS (Apple Silicon)**：下载 `.dmg` 后拖入「应用程序」。本开源版本采用 ad-hoc 签名（未经过 Apple 公证），首次打开若提示无法验证开发者，请在访达中右键点击应用选择「打开」，或在「系统设置 → 隐私与安全性」中允许打开。
+            - **macOS (Apple Silicon / M 系列芯片)**：下载 `_aarch64.dmg` 后拖入「应用程序」。
+            - **macOS (Intel 芯片)**：下载 `_x64.dmg` 后拖入「应用程序」。
+              > 本开源版本采用 ad-hoc 签名（未经过 Apple 公证），首次打开若提示无法验证开发者，请在访达中右键点击应用选择「打开」，或在「系统设置 → 隐私与安全性」中允许打开。
             - **Windows (x64)**：下载 `-setup.exe` 安装包运行安装。
 
             配套 iOS 客户端请见 [LeapCam](https://github.com/yzwgp2006/LeapCam)。
