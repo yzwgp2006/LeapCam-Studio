@@ -27,7 +27,11 @@ jobs:
           - label: Windows x64 (.exe)
             platform: windows-latest
             rust_target: x86_64-pc-windows-msvc
-            args: '--bundles nsis'
+            args: '--target x86_64-pc-windows-msvc --bundles nsis'
+          - label: Windows ARM64 (.exe)
+            platform: windows-11-arm
+            rust_target: aarch64-pc-windows-msvc
+            args: '--target aarch64-pc-windows-msvc --bundles nsis'
 
     steps:
       - name: Checkout repository
@@ -74,7 +78,8 @@ jobs:
             - **macOS (Apple Silicon / M 系列芯片)**：下载 `_aarch64.dmg` 后拖入「应用程序」。
             - **macOS (Intel 芯片)**：下载 `_x64.dmg` 后拖入「应用程序」。
               > 本开源版本采用 ad-hoc 签名（未经过 Apple 公证），首次打开若提示无法验证开发者，请在访达中右键点击应用选择「打开」，或在「系统设置 → 隐私与安全性」中允许打开。
-            - **Windows (x64)**：下载 `-setup.exe` 安装包运行安装。
+            - **Windows (x64 / Intel & AMD)**：下载 `_x64-setup.exe` 安装包运行安装。
+            - **Windows (ARM64 / 高通骁龙)**：下载 `_arm64-setup.exe` 安装包运行安装。
 
             配套 iOS 客户端请见 [LeapCam](https://github.com/yzwgp2006/LeapCam)。
           releaseDraft: false
