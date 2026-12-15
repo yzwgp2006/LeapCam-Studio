@@ -9,13 +9,21 @@
 *A lightweight, local-first video folder manager and lossless wireless receiver companion for LeapCam, built with Tauri 2, Rust, and React.*
 
 <p>
+  <a href="https://github.com/yzwgp2006/LeapCam-Studio/releases"><img src="https://img.shields.io/github/v/release/yzwgp2006/LeapCam-Studio?style=flat-square&color=4ee0c6&labelColor=0e171f&label=Release" alt="Latest Release" /></a>
   <img src="https://img.shields.io/badge/Platform-macOS%20%7C%20Windows-0e171f?style=flat-square&logo=apple&logoColor=4ee0c6" alt="macOS and Windows" />
   <img src="https://img.shields.io/badge/Built%20With-Tauri%202%20%7C%20Rust%20%7C%20React%2019-0e171f?style=flat-square&logo=tauri&logoColor=4ee0c6" alt="Tauri 2" />
   <img src="https://img.shields.io/badge/Storage-100%25%20Local%20Folders-0e171f?style=flat-square&color=15222d" alt="Local First" />
-  <img src="https://img.shields.io/badge/Companion-LeapCam%20(iOS)-4ee0c6?style=flat-square&labelColor=0e171f" alt="LeapCam iOS" />
+  <a href="https://github.com/yzwgp2006/LeapCam"><img src="https://img.shields.io/badge/Companion-LeapCam%20(iOS)-4ee0c6?style=flat-square&labelColor=0e171f" alt="LeapCam iOS" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-4ee0c6?style=flat-square&labelColor=0e171f" alt="Apache-2.0 License" /></a>
 </p>
 
+<p>
+  <a href="https://github.com/yzwgp2006/LeapCam-Studio/releases">
+    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F%20%E4%B8%8B%E8%BD%BD%E6%9C%80%E6%96%B0%E7%89%88%20macOS%20%2F%20Windows%20%E5%AE%89%E8%A3%85%E5%8C%85-GitHub%20Releases-4ee0c6?style=for-the-badge&labelColor=0e171f" alt="前往 GitHub Releases 下载最新版桌面安装包" />
+  </a>
+</p>
+
+[📦 下载安装包](#-下载安装包) •
 [界面预览](#-界面预览) •
 [核心特性](#-核心特性) •
 [双端协作](#-双端协作流程) •
@@ -37,6 +45,16 @@
 - **所见即磁盘**：每个合辑就是你磁盘上的真实文件夹，支持多级子目录自动扫描，不建黑盒库、不绑架你的原片，随时一键在 Finder 中定位拖入剪辑软件；
 - **扫码即连、无损直传**：打开即亮局域网配对二维码，配套 **[LeapCam (iOS)](https://github.com/yzwgp2006/LeapCam)** 一扫即信任并自动存入指定子目录；
 - **零臃肿外部依赖**：纯 Tauri + Rust 原生内核，不内置庞大的 FFmpeg 或 AI 工具包，启动秒开、安装包极小、100% 本地离线。
+
+---
+
+## 📦 下载安装包
+
+> [!TIP]
+> **免编译直接下载桌面客户端**：前往 👉 **[GitHub Releases 页面下载最新版本](https://github.com/yzwgp2006/LeapCam-Studio/releases)**
+
+- **macOS (Apple Silicon)**：下载 `.dmg` 打开后将「跃影素材站」拖入「应用程序」（安装包仅约 6.7 MB）。本开源版本采用 ad-hoc 签名，首次打开若系统提示无法验证开发者，请在访达中右键点击应用选择「打开」，或在「系统设置 → 隐私与安全性」中点击「仍要打开」。
+- **Windows (x64)**：下载 `-setup.exe` 安装包运行安装。
 
 ---
 

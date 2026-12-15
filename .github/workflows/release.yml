@@ -66,6 +66,6 @@ jobs:
             - **Windows (x64)**：下载 `-setup.exe` 安装包运行安装。
 
             配套 iOS 客户端请见 [LeapCam](https://github.com/yzwgp2006/LeapCam)。
-          releaseDraft: true
+          releaseDraft: false
           prerelease: false
           args: ${{ matrix.args }}
