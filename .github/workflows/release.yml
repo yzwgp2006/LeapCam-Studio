@@ -9,28 +9,61 @@ permissions:
   contents: write
 
 jobs:
+  create-release:
+    name: Prepare GitHub Release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create Release if not exists
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! gh release view "${{ github.ref_name }}" >/dev/null 2>&1; then
+            gh release create "${{ github.ref_name }}" \
+              --title "LeapCam Studio ${{ github.ref_name }}" \
+              --notes-file - <<'EOF'
+          ## LeapCam Studio 安装说明
+
+          - **macOS (Apple Silicon / M 系列芯片)**：下载 `_aarch64.dmg` 打开后拖入「应用程序」。
+          - **macOS (Intel 芯片)**：下载 `_x64.dmg` 打开后拖入「应用程序」。
+            > 本开源版本采用 ad-hoc 签名（未经过 Apple 公证），首次打开若提示无法验证开发者，请先点弹窗左边的「完成」（切勿点「移到废纸篓」），然后打开「系统设置 → 隐私与安全性」往下滑点击「仍要打开」。**详细图文步骤已内置在 `.dmg` 安装包内的 `macOS首次打不开看这里.txt` 中。**
+          - **Windows (x64 / Intel & AMD)**：下载 `_x64-setup.exe` 安装包运行安装。
+          - **Windows (ARM64 / 高通骁龙)**：下载 `_arm64-setup.exe` 安装包运行安装。
+
+          配套 iOS 客户端请见 [LeapCam](https://github.com/yzwgp2006/LeapCam)。
+          EOF
+          fi
+
   publish-tauri:
     name: Build Installer (${{ matrix.label }})
+    needs: create-release
     runs-on: ${{ matrix.platform }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - label: macOS Apple Silicon (.dmg)
+            os_kind: macos
             platform: macos-latest
             rust_target: aarch64-apple-darwin
-            args: '--target aarch64-apple-darwin --bundles dmg'
+            dmg_arch: aarch64
+            args: '--target aarch64-apple-darwin --bundles app'
           - label: macOS Intel (.dmg)
+            os_kind: macos
             platform: macos-latest
             rust_target: x86_64-apple-darwin
-            args: '--target x86_64-apple-darwin --bundles dmg'
+            dmg_arch: x64
+            args: '--target x86_64-apple-darwin --bundles app'
           - label: Windows x64 (.exe)
+            os_kind: windows
             platform: windows-latest
             rust_target: x86_64-pc-windows-msvc
+            dmg_arch: ''
             args: '--target x86_64-pc-windows-msvc --bundles nsis'
           - label: Windows ARM64 (.exe)
+            os_kind: windows
             platform: windows-11-arm
             rust_target: aarch64-pc-windows-msvc
+            dmg_arch: ''
             args: '--target aarch64-pc-windows-msvc --bundles nsis'
 
     steps:
@@ -64,7 +97,23 @@ jobs:
         working-directory: common/SportCameraReceiver
         run: pnpm install --frozen-lockfile
 
-      - name: Build and upload Tauri installer
+      - name: Build macOS app and pack DMG with install guide
+        if: matrix.os_kind == 'macos'
+        run: |
+          pnpm --dir common/SportCameraReceiver tauri build ${{ matrix.args }}
+          bash scripts/pack-macos-dmg.sh "${{ matrix.rust_target }}" "${{ matrix.dmg_arch }}"
+
+      - name: Upload macOS DMG to GitHub Release
+        if: matrix.os_kind == 'macos'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${{ github.ref_name }}" \
+            common/SportCameraReceiver/src-tauri/target/${{ matrix.rust_target }}/release/bundle/dmg/*.dmg \
+            --clobber
+
+      - name: Build and upload Windows installer
+        if: matrix.os_kind == 'windows'
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -72,16 +121,6 @@ jobs:
           projectPath: common/SportCameraReceiver
           tagName: ${{ github.ref_name }}
           releaseName: LeapCam Studio ${{ github.ref_name }}
-          releaseBody: |
-            ## LeapCam Studio 安装说明
-
-            - **macOS (Apple Silicon / M 系列芯片)**：下载 `_aarch64.dmg` 后拖入「应用程序」。
-            - **macOS (Intel 芯片)**：下载 `_x64.dmg` 后拖入「应用程序」。
-              > 本开源版本采用 ad-hoc 签名（未经过 Apple 公证），首次打开若提示无法验证开发者，请在访达中右键点击应用选择「打开」，或在「系统设置 → 隐私与安全性」中允许打开。
-            - **Windows (x64 / Intel & AMD)**：下载 `_x64-setup.exe` 安装包运行安装。
-            - **Windows (ARM64 / 高通骁龙)**：下载 `_arm64-setup.exe` 安装包运行安装。
-
-            配套 iOS 客户端请见 [LeapCam](https://github.com/yzwgp2006/LeapCam)。
           releaseDraft: false
           prerelease: false
           args: ${{ matrix.args }}
